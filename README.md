@@ -1,6 +1,8 @@
 # Catalecias Reels System
 
-Sistema de generación de contenido con IA para reels de video (Instagram, TikTok). Backend en Python/FastAPI + frontend en Next.js.
+Sistema de generación de contenido con IA para reels de video (Instagram, TikTok).
+
+Implementa el **Agent Gateway Pattern**: el frontend envía tareas al backend, que las procesa usando un agente Claude Code con herramientas completas (archivos, bash, edición de código), transmitiendo el progreso en tiempo real vía SSE.
 
 ---
 
@@ -8,7 +10,15 @@ Sistema de generación de contenido con IA para reels de video (Instagram, TikTo
 
 - Python 3.11+
 - Node.js 20+
-- npm 10+
+- [Claude Code CLI](https://claude.ai/code) instalado y autenticado
+
+```bash
+# Verificar que Claude Code está disponible
+claude --version
+
+# Autenticar con tu cuenta (solo la primera vez)
+claude auth login
+```
 
 ---
 
@@ -17,30 +27,23 @@ Sistema de generación de contenido con IA para reels de video (Instagram, TikTo
 ### 1. Variables de entorno
 
 ```bash
-# Backend
 cp backend/.env.example backend/.env
-# Editar backend/.env con tus claves (OPENAI_API_KEY, DATABASE_URL)
+# Editar backend/.env si es necesario
 
-# Frontend
 cp frontend/.env.local.example frontend/.env.local
-# Editar frontend/.env.local si el backend corre en un puerto distinto
+# Editar si el backend corre en un puerto distinto
 ```
 
-### 2. Backend (Python / FastAPI)
+### 2. Backend
 
 ```bash
 cd backend
-
-# Crear y activar entorno virtual
 python -m venv .venv
 source .venv/bin/activate        # Mac/Linux
-# .venv\Scripts\activate         # Windows
-
-# Instalar dependencias
 pip install -r requirements.txt
 ```
 
-### 3. Frontend (Next.js)
+### 3. Frontend
 
 ```bash
 cd frontend
@@ -51,58 +54,64 @@ npm install
 
 ## Levantar el proyecto
 
-Abrir dos terminales:
+Dos terminales:
 
 **Terminal 1 — Backend**
 ```bash
-cd backend
-source .venv/bin/activate
+cd backend && source .venv/bin/activate
 uvicorn app.main:app --reload
-# API disponible en http://localhost:8000
-# Docs interactivos en http://localhost:8000/docs
+# API → http://localhost:8000
+# Docs → http://localhost:8000/docs
 ```
 
 **Terminal 2 — Frontend**
 ```bash
-cd frontend
-npm run dev
-# App disponible en http://localhost:3000
+cd frontend && npm run dev
+# App → http://localhost:3000
+```
+
+---
+
+## Uso del agente
+
+Desde el frontend (`http://localhost:3000`):
+1. Escribe una tarea en el formulario (ej: _"Crea un script de reel para un producto de belleza"_)
+2. Haz clic en **Ejecutar agente**
+3. El agente Claude Code procesa la tarea con acceso a archivos y bash
+4. El progreso aparece en tiempo real (streaming SSE)
+
+### Test directo del agente desde terminal
+
+```bash
+claude -p "tu prompt" \
+  --output-format stream-json \
+  --verbose \
+  --include-partial-messages \
+  --allowedTools "Read,Edit,Write,Bash"
 ```
 
 ---
 
 ## Comandos útiles
 
-### Backend
 ```bash
-pytest                                          # Todos los tests
-pytest tests/path/test_file.py -k "test_name" # Test específico
-```
+# Backend — tests
+pytest
+pytest tests/path/test_file.py -k "test_name"
 
-### Frontend
-```bash
-npm run build   # Build de producción
-npm run lint    # Verificar ESLint
-npm run test    # Jest
+# Frontend — build y lint
+npm run build
+npm run lint
+npm run test
 ```
 
 ---
 
-## Estructura del proyecto
+## Arquitectura
 
 ```
-catalecias-reels-system/
-├── backend/
-│   ├── app/
-│   │   ├── main.py          # Entrada FastAPI
-│   │   ├── core/config.py   # Configuración y variables de entorno
-│   │   ├── routers/         # Endpoints HTTP
-│   │   ├── services/        # Lógica de negocio e integraciones IA
-│   │   └── models/          # Modelos Pydantic
-│   ├── tests/
-│   └── requirements.txt
-└── frontend/
-    ├── app/                 # Next.js App Router (layout, páginas)
-    ├── components/          # Componentes React reutilizables
-    └── lib/api.ts           # Cliente HTTP hacia el backend
+frontend/components/TaskRunner.tsx   → form + EventSource
+backend/app/routers/tasks.py         → POST /api/tasks, GET /api/tasks/{id}/stream
+backend/app/services/agent_runner.py → asyncio subprocess del claude CLI
+agent/prompts/system.md              → system prompt del agente
 ```
